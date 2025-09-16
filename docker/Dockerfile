@@ -4,20 +4,18 @@ FROM php:${php_version}-apache
 
 USER root
 
+# Copy vhost
 COPY ./vhost.conf /etc/apache2/sites-available/000-default.conf
-
 RUN a2enmod rewrite
 
-# Cài dependencies
+# Cài dependencies hệ thống
 RUN apt-get update && apt-get install -y \
     pkg-config \
     build-essential \
     git \
     curl \
     wget \
-    build-essential \
     cmake \
-    pkg-config \
     libssl-dev \
     zlib1g-dev \
     libpng-dev \
@@ -31,34 +29,36 @@ RUN apt-get update && apt-get install -y \
     sudo \
     vim \
     mariadb-client \
-    libonig-dev
+    libonig-dev \
+    libicu-dev \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
 
-# Configure và install GD
-RUN docker-php-ext-configure gd \
-        --with-jpeg --with-freetype --with-webp \
-     && docker-php-ext-install gd
+# Cài đặt và cấu hình các PHP extension
+RUN docker-php-ext-configure gd --with-jpeg --with-freetype --with-webp \
+    && docker-php-ext-install \
+        gd \
+        intl \
+        pdo_mysql \
+        mbstring \
+        exif \
+        pcntl \
+        bcmath \
+        zip \
+        sodium
 
-# Install các extension PHP khác
-RUN docker-php-ext-install pdo_mysql
-RUN docker-php-ext-install mbstring
-RUN docker-php-ext-install exif
-RUN docker-php-ext-install pcntl
-RUN docker-php-ext-install bcmath
-RUN docker-php-ext-install zip
-RUN docker-php-ext-install sodium
-
-# Cài Redis extension
-# RUN pecl install redis \
-#      && docker-php-ext-enable redis
-
-# Cài Redis PHP extension thủ công
-RUN git clone https://github.com/phpredis/phpredis.git \
-    && cd phpredis \
-    && phpize \
-    && ./configure \
-    && make \
-    && make install \
+# Cài Redis extension (tùy chọn: dùng PECL cho gọn hơn)
+RUN pecl install redis \
     && docker-php-ext-enable redis
+
+# Nếu muốn build thủ công:
+# RUN git clone https://github.com/phpredis/phpredis.git \
+#     && cd phpredis \
+#     && phpize \
+#     && ./configure \
+#     && make \
+#     && make install \
+#     && docker-php-ext-enable redis
 
 RUN ldconfig
 
@@ -69,14 +69,13 @@ RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local
 RUN echo "upload_max_filesize = 20M" > /usr/local/etc/php/conf.d/uploads.ini \
     && echo "post_max_size = 20M" >> /usr/local/etc/php/conf.d/uploads.ini
 
-# Thư mục làm việc
 WORKDIR /var/www/html
 
-
-# Cài đặt Node.js phiên bản 24
+# Cài đặt Node.js 20 (LTS) hoặc 21 (nếu bạn thực sự muốn)
 RUN apt-get update && apt-get install -y ca-certificates curl gnupg \
     && mkdir -p /etc/apt/keyrings \
     && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
-    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_21.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list \
+    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list \
     && apt-get update \
-    && apt-get install -y nodejs
+    && apt-get install -y nodejs \
+    && rm -rf /var/lib/apt/lists/*
